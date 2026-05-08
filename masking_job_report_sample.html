@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masking Job Report — Accelario Anonymization</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; color: #1a1a2e; background: #f4f6fb; }
+
+  /* Header */
+  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 28px 40px 22px; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .logo { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.6; margin-bottom: 6px; }
+  .report-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .job-name { font-size: 14px; opacity: 0.75; }
+  .status-badge { padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+  .status-warning { background: #f59e0b; color: #1a1a2e; }
+  .status-success { background: #10b981; color: #fff; }
+  .status-failed  { background: #ef4444; color: #fff; }
+  .meta-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 18px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px; }
+  .meta-item { padding-right: 24px; }
+  .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.5; margin-bottom: 3px; }
+  .meta-value { font-size: 13px; font-weight: 600; opacity: 0.95; }
+
+  /* Summary cards */
+  .summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; padding: 20px 40px; }
+  .card { background: #fff; border-radius: 8px; padding: 14px 16px; border-left: 4px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; margin-bottom: 6px; }
+  .card-value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .card-sub { font-size: 10px; color: #94a3b8; margin-top: 4px; }
+  .card-green  { border-color: #10b981; } .card-green  .card-value { color: #10b981; }
+  .card-red    { border-color: #ef4444; } .card-red    .card-value { color: #ef4444; }
+  .card-orange { border-color: #f59e0b; } .card-orange .card-value { color: #f59e0b; }
+  .card-blue   { border-color: #3b82f6; } .card-blue   .card-value { color: #3b82f6; }
+  .card-purple { border-color: #8b5cf6; } .card-purple .card-value { color: #8b5cf6; }
+  .card-gray   { border-color: #94a3b8; } .card-gray   .card-value { color: #64748b; }
+
+  /* Main content */
+  .content { padding: 0 40px 40px; }
+  .section { margin-bottom: 28px; }
+  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .section-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .icon-green  { background: #d1fae5; }
+  .icon-red    { background: #fee2e2; }
+  .icon-orange { background: #fef3c7; }
+  .icon-blue   { background: #dbeafe; }
+  .icon-purple { background: #ede9fe; }
+  .section-title { font-size: 14px; font-weight: 700; color: #1e293b; }
+  .section-count { font-size: 11px; color: #94a3b8; background: #f1f5f9; padding: 2px 8px; border-radius: 10px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  thead tr { background: #f8fafc; }
+  th { text-align: left; padding: 9px 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; border-bottom: 1px solid #e2e8f0; }
+  td { padding: 9px 14px; font-size: 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+
+  /* Table group row */
+  .group-row td { background: #f1f5f9; font-weight: 700; font-size: 12px; color: #1e293b; padding: 8px 14px; border-bottom: 1px solid #e2e8f0; border-top: 2px solid #e2e8f0; }
+  .group-row-meta { font-size: 11px; font-weight: 400; color: #64748b; margin-left: 12px; }
+  .indent { padding-left: 28px !important; }
+
+  /* Error/warning sub-row inside table */
+  .msg-row td { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 7px 14px 7px 28px; font-size: 11px; color: #92400e; border-bottom: 1px solid #fde68a; }
+  .msg-row.error td { background: #fef2f2; border-left-color: #ef4444; color: #991b1b; }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .badge-green  { background: #d1fae5; color: #065f46; }
+  .badge-red    { background: #fee2e2; color: #991b1b; }
+  .badge-orange { background: #fef3c7; color: #92400e; }
+  .badge-blue   { background: #dbeafe; color: #1e40af; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-gray   { background: #f1f5f9; color: #475569; }
+  .badge-teal   { background: #ccfbf1; color: #0f766e; }
+  .badge-indigo { background: #e0e7ff; color: #3730a3; }
+  .badge-pink   { background: #fce7f3; color: #9d174d; }
+
+  /* Rule params */
+  .rule-params { font-size: 11px; color: #475569; font-family: monospace; }
+  .rule-param { display: inline-block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 3px; padding: 1px 5px; margin: 1px 2px 1px 0; font-size: 10px; color: #334155; }
+
+  /* Where clause */
+  .where-clause { font-family: monospace; font-size: 11px; color: #3730a3; background: #eef2ff; padding: 2px 6px; border-radius: 3px; display: inline-block; }
+  .where-all { font-size: 11px; color: #94a3b8; font-style: italic; }
+
+  /* Script cell */
+  .script-cell { font-family: monospace; font-size: 11px; color: #1e293b; background: #f8fafc; padding: 4px 8px; border-radius: 4px; border: 1px solid #e2e8f0; display: inline-block; max-width: 620px; word-break: break-all; }
+  .script-cell.failed { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+
+  /* Error msg */
+  .error-msg { font-family: monospace; font-size: 11px; color: #b91c1c; background: #fef2f2; padding: 3px 7px; border-radius: 4px; display: inline-block; }
+
+  /* Footer */
+  .footer { text-align: center; padding: 16px 40px; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; margin: 0 40px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="logo">Accelario Anonymization Platform</div>
+      <div class="report-title">Masking Job Report</div>
+      <div class="job-name">Job: ON24_Production_Anonymization_v3</div>
+    </div>
+    <span class="status-badge status-warning">Completed with Warnings</span>
+  </div>
+  <div class="meta-grid">
+    <div class="meta-item">
+      <div class="meta-label">Environment</div>
+      <div class="meta-value">ON24 — Staging</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Database</div>
+      <div class="meta-value">PostgreSQL 15.2</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Started</div>
+      <div class="meta-value">2026-04-22 09:14:03</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Finished</div>
+      <div class="meta-value">2026-04-22 09:47:31</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Duration</div>
+      <div class="meta-value">33m 28s</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ SUMMARY CARDS ═══════════════════ -->
+<div class="summary">
+  <div class="card card-green">
+    <div class="card-label">Tables Masked</div>
+    <div class="card-value">2</div>
+    <div class="card-sub">of 4 in scope</div>
+  </div>
+  <div class="card card-blue">
+    <div class="card-label">Columns Masked</div>
+    <div class="card-value">5</div>
+    <div class="card-sub">rows affected: 1.4M</div>
+  </div>
+  <div class="card card-orange">
+    <div class="card-label">Errors / Warnings</div>
+    <div class="card-value">2</div>
+    <div class="card-sub">tables affected</div>
+  </div>
+  <div class="card card-purple">
+    <div class="card-label">DB Objects Managed</div>
+    <div class="card-value">10</div>
+    <div class="card-sub">disabled / dropped</div>
+  </div>
+  <div class="card card-blue">
+    <div class="card-label">Scripts Executed</div>
+    <div class="card-value">20</div>
+    <div class="card-sub">disable + re-enable</div>
+  </div>
+  <div class="card card-red">
+    <div class="card-label">Scripts Failed</div>
+    <div class="card-value">2</div>
+    <div class="card-sub">require attention</div>
+  </div>
+</div>
+
+<!-- ═══════════════════ CONTENT ═══════════════════ -->
+<div class="content">
+
+  <!-- 1. Successfully Masked Tables & Columns -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-green">✓</div>
+      <div class="section-title">Successfully Masked Tables &amp; Columns</div>
+      <span class="section-count">5 columns across 2 tables</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Column</th>
+          <th>Data Type</th>
+          <th>Masking Rule</th>
+          <th>Rule Parameters</th>
+          <th>Where Clause</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <!-- public.customers -->
+        <tr class="group-row">
+          <td colspan="6">
+            public.customers
+            <span class="group-row-meta">· Rows Processed: 842,301</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>first_name</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(100)</span></td>
+          <td>Name Mask</td>
+          <td class="rule-params">
+            <span class="rule-param">locale: en_US</span>
+            <span class="rule-param">format: first</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-green">Success</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>last_name</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(100)</span></td>
+          <td>Name Mask</td>
+          <td class="rule-params">
+            <span class="rule-param">locale: en_US</span>
+            <span class="rule-param">format: last</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-green">Success</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>email</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(255)</span></td>
+          <td>Email Mask</td>
+          <td class="rule-params">
+            <span class="rule-param">domain: masked.com</span>
+            <span class="rule-param">preserve_domain: false</span>
+          </td>
+          <td><span class="where-clause">status = 'active'</span></td>
+          <td><span class="badge badge-green">Success</span></td>
+        </tr>
+
+        <!-- public.orders -->
+        <tr class="group-row">
+          <td colspan="6">
+            public.orders
+            <span class="group-row-meta">· Rows Processed: 561,048</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>credit_card</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(20)</span></td>
+          <td>CC Mask</td>
+          <td class="rule-params">
+            <span class="rule-param">visible_digits: 4</span>
+            <span class="rule-param">mask_char: *</span>
+            <span class="rule-param">preserve_format: true</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-green">Success</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>customer_id</strong></td>
+          <td><span class="badge badge-gray">BIGINT</span></td>
+          <td>Hash</td>
+          <td class="rule-params">
+            <span class="rule-param">algorithm: SHA-256</span>
+            <span class="rule-param">salt: enabled</span>
+          </td>
+          <td><span class="where-clause">created_at &gt;= '2020-01-01'</span></td>
+          <td><span class="badge badge-green">Success</span></td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 2. Tables with Errors / Warnings -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-orange">⚠</div>
+      <div class="section-title">Tables with Errors / Warnings</div>
+      <span class="section-count">2 tables</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Column</th>
+          <th>Data Type</th>
+          <th>Masking Rule</th>
+          <th>Rule Parameters</th>
+          <th>Where Clause</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <!-- public.payments — multiple errors -->
+        <tr class="group-row">
+          <td colspan="6">
+            public.payments
+            <span class="group-row-meta">· Rows Attempted: 204,119</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>amount</strong></td>
+          <td><span class="badge badge-gray">NUMERIC(12,2)</span></td>
+          <td>Numeric Shuffle</td>
+          <td class="rule-params">
+            <span class="rule-param">scope: column</span>
+            <span class="rule-param">variance: 10%</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-red">Failed</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>account_number</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(30)</span></td>
+          <td>CC Mask</td>
+          <td class="rule-params">
+            <span class="rule-param">visible_digits: 4</span>
+            <span class="rule-param">mask_char: *</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-red">Failed</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>iban</strong></td>
+          <td><span class="badge badge-gray">VARCHAR(34)</span></td>
+          <td>Random String</td>
+          <td class="rule-params">
+            <span class="rule-param">length: 22</span>
+            <span class="rule-param">prefix: XX</span>
+          </td>
+          <td><span class="where-clause">status = 'active'</span></td>
+          <td><span class="badge badge-red">Failed</span></td>
+        </tr>
+        <tr class="msg-row error">
+          <td colspan="6">⛔ Error: ORA-12899 — value too large for column "amount" (actual: 38, maximum: 12)</td>
+        </tr>
+        <tr class="msg-row error">
+          <td colspan="6">⛔ Error: ORA-00001 — unique constraint (PUBLIC.UQ_PAYMENTS_IBAN) violated on column "iban"</td>
+        </tr>
+
+        <!-- public.accounts — multiple warnings -->
+        <tr class="group-row">
+          <td colspan="6">
+            public.accounts
+            <span class="group-row-meta">· Rows Attempted: 98,432 · Rows Processed: 41,208</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>balance</strong></td>
+          <td><span class="badge badge-gray">DECIMAL(18,4)</span></td>
+          <td>Numeric Shuffle</td>
+          <td class="rule-params">
+            <span class="rule-param">scope: column</span>
+            <span class="rule-param">variance: 5%</span>
+          </td>
+          <td><span class="where-clause">account_type = 'personal'</span></td>
+          <td><span class="badge badge-orange">Warning</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>user_id</strong></td>
+          <td><span class="badge badge-gray">BIGINT</span></td>
+          <td>Hash</td>
+          <td class="rule-params">
+            <span class="rule-param">algorithm: SHA-256</span>
+            <span class="rule-param">salt: enabled</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-orange">Warning</span></td>
+        </tr>
+        <tr>
+          <td class="indent"><strong>notes</strong></td>
+          <td><span class="badge badge-gray">TEXT</span></td>
+          <td>Lorem Ipsum</td>
+          <td class="rule-params">
+            <span class="rule-param">sentences: 2</span>
+          </td>
+          <td><span class="where-all">All rows</span></td>
+          <td><span class="badge badge-orange">Warning</span></td>
+        </tr>
+        <tr class="msg-row">
+          <td colspan="6">⚠ Warning: Connection timeout after 30s — masking partially applied. 41,208 of 98,432 rows processed.</td>
+        </tr>
+        <tr class="msg-row">
+          <td colspan="6">⚠ Warning: NULL values detected in column "notes" (12,304 rows skipped) — rule requires non-null input.</td>
+        </tr>
+        <tr class="msg-row">
+          <td colspan="6">⚠ Warning: Masking rule "Lorem Ipsum" produced duplicate values for 843 rows — consider enabling uniqueness enforcement.</td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 3. Disabled / Dropped DB Objects -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-purple">⏸</div>
+      <div class="section-title">Disabled / Dropped DB Objects <small style="font-weight:400;color:#94a3b8">(before job)</small></div>
+      <span class="section-count">10 scripts</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Script</th>
+          <th>Object Type</th>
+          <th>Object Name</th>
+          <th>Status</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="script-cell">ALTER INDEX idx_customers_email UNUSABLE</span></td>
+          <td><span class="badge badge-blue">INDEX</span></td>
+          <td>idx_customers_email</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:08</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER INDEX idx_payments_ref UNUSABLE</span></td>
+          <td><span class="badge badge-blue">INDEX</span></td>
+          <td>idx_payments_ref</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:09</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers DROP CONSTRAINT pk_customers CASCADE</span></td>
+          <td><span class="badge badge-pink">PK</span></td>
+          <td>pk_customers</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:10</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders DROP CONSTRAINT pk_orders CASCADE</span></td>
+          <td><span class="badge badge-pink">PK</span></td>
+          <td>pk_orders</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:10</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders DROP CONSTRAINT fk_orders_customer</span></td>
+          <td><span class="badge badge-indigo">FK</span></td>
+          <td>fk_orders_customer</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:11</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.payments DROP CONSTRAINT fk_payments_account</span></td>
+          <td><span class="badge badge-indigo">FK</span></td>
+          <td>fk_payments_account</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:11</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers DROP CONSTRAINT uq_customers_email</span></td>
+          <td><span class="badge badge-orange">UNIQUE</span></td>
+          <td>uq_customers_email</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:12</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders DROP CONSTRAINT uq_orders_ref_number</span></td>
+          <td><span class="badge badge-orange">UNIQUE</span></td>
+          <td>uq_orders_ref_number</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:12</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders DISABLE TRIGGER trg_audit_orders</span></td>
+          <td><span class="badge badge-teal">TRIGGER</span></td>
+          <td>trg_audit_orders</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:13</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers DISABLE TRIGGER trg_before_update_customers</span></td>
+          <td><span class="badge badge-teal">TRIGGER</span></td>
+          <td>trg_before_update_customers</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:14:13</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 4. Re-enabled / Re-created DB Objects -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-green">▶</div>
+      <div class="section-title">Re-enabled / Re-created DB Objects <small style="font-weight:400;color:#94a3b8">(after job)</small></div>
+      <span class="section-count">10 scripts · 2 failed</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Script</th>
+          <th>Object Type</th>
+          <th>Object Name</th>
+          <th>Status</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="script-cell">ALTER INDEX idx_customers_email REBUILD</span></td>
+          <td><span class="badge badge-blue">INDEX</span></td>
+          <td>idx_customers_email</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:05</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell failed">ALTER INDEX idx_payments_ref REBUILD</span></td>
+          <td><span class="badge badge-blue">INDEX</span></td>
+          <td>idx_payments_ref</td>
+          <td><span class="badge badge-red">Failed</span></td>
+          <td style="color:#94a3b8">09:47:08</td>
+        </tr>
+        <tr>
+          <td colspan="5" style="padding: 4px 14px 8px 28px;">
+            <span class="error-msg">ORA-01452: cannot CREATE UNIQUE INDEX; duplicate keys found</span>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers ADD CONSTRAINT pk_customers PRIMARY KEY (id)</span></td>
+          <td><span class="badge badge-pink">PK</span></td>
+          <td>pk_customers</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:10</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders ADD CONSTRAINT pk_orders PRIMARY KEY (id)</span></td>
+          <td><span class="badge badge-pink">PK</span></td>
+          <td>pk_orders</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:12</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders ADD CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES public.customers(id)</span></td>
+          <td><span class="badge badge-indigo">FK</span></td>
+          <td>fk_orders_customer</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:15</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell failed">ALTER TABLE public.payments ADD CONSTRAINT fk_payments_account FOREIGN KEY (account_id) REFERENCES public.accounts(id)</span></td>
+          <td><span class="badge badge-indigo">FK</span></td>
+          <td>fk_payments_account</td>
+          <td><span class="badge badge-red">Failed</span></td>
+          <td style="color:#94a3b8">09:47:19</td>
+        </tr>
+        <tr>
+          <td colspan="5" style="padding: 4px 14px 8px 28px;">
+            <span class="error-msg">FK violation detected: referential integrity broken — orphaned records found in public.payments</span>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers ADD CONSTRAINT uq_customers_email UNIQUE (email)</span></td>
+          <td><span class="badge badge-orange">UNIQUE</span></td>
+          <td>uq_customers_email</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:22</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders ADD CONSTRAINT uq_orders_ref_number UNIQUE (ref_number)</span></td>
+          <td><span class="badge badge-orange">UNIQUE</span></td>
+          <td>uq_orders_ref_number</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:23</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.orders ENABLE TRIGGER trg_audit_orders</span></td>
+          <td><span class="badge badge-teal">TRIGGER</span></td>
+          <td>trg_audit_orders</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:25</td>
+        </tr>
+        <tr>
+          <td><span class="script-cell">ALTER TABLE public.customers ENABLE TRIGGER trg_before_update_customers</span></td>
+          <td><span class="badge badge-teal">TRIGGER</span></td>
+          <td>trg_before_update_customers</td>
+          <td><span class="badge badge-green">Success</span></td>
+          <td style="color:#94a3b8">09:47:26</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer">
+  Generated by Accelario Anonymization Platform &nbsp;·&nbsp; 2026-04-22 09:47:31 UTC &nbsp;·&nbsp; Report ID: RPT-20260422-00417
+</div>
+
+</body>
+</html>
